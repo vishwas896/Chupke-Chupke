@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  GUEST
+  USER
+  PREMIUM
+  MODERATOR
+  ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum ReportReason {
+  SPAM
+  HARASSMENT
+  FAKE_PROFILE
+  EXPLICIT_CONTENT
+  UNDERAGE
+  OTHER
+}
+
+model User {
+  id            String    @id @default(uuid())
+  role          Role      @default(GUEST)
+  username      String?   @unique // Anonymous Fox, etc., or real username
+  email         String?   @unique
+  passwordHash  String?
+  googleId      String?   @unique
+  gender        Gender?
+  age           Int?
+  countryCode   String?
+  language      String?
+  bio           String?
+  avatarUrl     String?
+  isBanned      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  interests     UserInterest[]
+  sessions      Session[]
+  sentMessages  Message[]  @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+  matchesAsUser1 Match[]   @relation("User1Matches")
+  matchesAsUser2 Match[]   @relation("User2Matches")
+  reportsMade   Report[]   @relation("Reporter")
+  reportsReceived Report[] @relation("ReportedUser")
+  premium       Premium?
+  transactions  Transaction[]
+  devices       Device[]
+  moderatorInfo Moderator?
+  friends       Friend[]   @relation("UserFriends")
+  friendOf      Friend[]   @relation("FriendUsers")
+}
+
+model Interest {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  users       UserInterest[]
+}
+
+model UserInterest {
+  userId      String
+  interestId  String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  interest    Interest @relation(fields: [interestId], references: [id], onDelete: Cascade)
+
+  @@id([userId, interestId])
+}
+
+model Session {
+  id          String   @id @default(uuid())
+  userId      String
+  socketId    String   @unique
+  ipAddress   String?
+  status      String   @default("ONLINE") // ONLINE, SEARCHING, IN_CHAT
+  startedAt   DateTime @default(now())
+  endedAt     DateTime?
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Match {
+  id          String   @id @default(uuid())
+  user1Id     String
+  user2Id     String
+  startedAt   DateTime @default(now())
+  endedAt     DateTime?
+  duration    Int?     // in seconds
+  status      String   @default("ACTIVE") // ACTIVE, ENDED, SKIPPED
+  user1       User     @relation("User1Matches", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2       User     @relation("User2Matches", fields: [user2Id], references: [id], onDelete: Cascade)
+  messages    Message[]
+}
+
+model Message {
+  id          String   @id @default(uuid())
+  matchId     String
+  senderId    String
+  receiverId  String
+  content     String
+  type        String   @default("TEXT") // TEXT, IMAGE, GIF, VOICE
+  createdAt   DateTime @default(now())
+  
+  match       Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender      User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver    User     @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+}
+
+model Report {
+  id          String   @id @default(uuid())
+  reporterId  String
+  reportedId  String
+  reason      ReportReason
+  description String?
+  status      String   @default("PENDING") // PENDING, REVIEWED, RESOLVED
+  createdAt   DateTime @default(now())
+  
+  reporter    User     @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  reported    User     @relation("ReportedUser", fields: [reportedId], references: [id], onDelete: Cascade)
+}
+
+model Premium {
+  userId      String   @id
+  plan        String
+  startDate   DateTime @default(now())
+  endDate     DateTime
+  isActive    Boolean  @default(true)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Transaction {
+  id          String   @id @default(uuid())
+  userId      String
+  amount      Float
+  currency    String   @default("USD")
+  status      String
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Device {
+  id          String   @id @default(uuid())
+  userId      String
+  fingerprint String
+  ipAddress   String
+  lastSeen    DateTime @default(now())
+  isBlocked   Boolean  @default(false)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Moderator {
+  userId      String   @id
+  level       Int      @default(1)
+  actionsTaken Int     @default(0)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Log {
+  id          String   @id @default(uuid())
+  action      String
+  userId      String?
+  details     String?
+  createdAt   DateTime @default(now())
+}
+
+model Country {
+  code        String   @id // ISO code like US, IN
+  name        String   @unique
+  isActive    Boolean  @default(true)
+}
+
+model Friend {
+  userId      String
+  friendId    String
+  status      String   @default("PENDING") // PENDING, ACCEPTED, BLOCKED
+  createdAt   DateTime @default(now())
+  
+  user        User     @relation("UserFriends", fields: [userId], references: [id], onDelete: Cascade)
+  friendUser  User     @relation("FriendUsers", fields: [friendId], references: [id], onDelete: Cascade)
+
+  @@id([userId, friendId])
+}
