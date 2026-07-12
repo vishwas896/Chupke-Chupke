@@ -98,7 +98,7 @@ export default function Home() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
               <div className="space-y-3 text-left">
                 <label className="text-sm font-medium text-white/80 ml-1">I want to meet</label>
-                <Select value={preference} onValueChange={setPreference}>
+                <Select value={preference} onValueChange={(val) => val && setPreference(val)}>
                   <SelectTrigger className="w-full bg-white/5 border-white/10 h-14 rounded-2xl text-lg text-white">
                     <SelectValue placeholder="Select preference" />
                   </SelectTrigger>
